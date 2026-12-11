@@ -1,0 +1,1019 @@
+-- MusicHubLP | DML — 2 de 2
+-- Execute em Modo SQLCMD no SSMS ou com sqlcmd -b, depois de MusicHubLP-DDL.sql.
+-- Carga inicial para um banco recém-criado. Para um banco com dados, use o incremental.
+-- As imagens precisam estar nos caminhos correspondentes do wwwroot.
+:ON ERROR EXIT
+
+USE MusicHubLP;
+GO
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF DB_NAME() <> N'MusicHubLP' OR COL_LENGTH(N'dbo.Artista', N'CaminhoImagem') IS NULL
+    THROW 50011, N'Execute primeiro o MusicHubLP-DDL.sql.', 1;
+
+-- A carga inicial contém vínculos baseados nos IDs da instalação nova.
+IF EXISTS (
+    SELECT 1
+    FROM sys.identity_columns
+    WHERE object_id IN (OBJECT_ID(N'dbo.Usuario'), OBJECT_ID(N'dbo.Artista'),
+                        OBJECT_ID(N'dbo.Album'), OBJECT_ID(N'dbo.Musica'),
+                        OBJECT_ID(N'dbo.Genero'), OBJECT_ID(N'dbo.Playlist'))
+      AND last_value IS NOT NULL
+)
+    THROW 50012, N'A carga inicial exige tabelas novas. Para um banco existente, use o incremental.', 1;
+
+BEGIN TRANSACTION;
+GO
+
+-- 2. Dados de demonstração do repositório
+-- As senhas de exemplo originais são texto simples e não servem ao login MVC que exige hash.
+-- ============================================
+-- DML - USUARIO (6 Clientes + 6 Administradores)
+-- ============================================
+INSERT INTO Usuario (
+    Nome,
+    Email,
+    Senha,
+    NomeExibicao,
+    DataCadastro,
+    CaminhoFoto,
+    Excluido
+)
+VALUES
+    -- Clientes (Ids 1 a 6)
+    (
+        'Lucas Mendes',
+        'lucas.mendes@email.com',
+        '123456',
+        'LucasM',
+        '2026-01-10T08:30:00',
+        '/img/usuarios/lucas.jpg',
+        0
+    ),
+    (
+        'Mariana Costa',
+        'mariana.costa@email.com',
+        '123456',
+        'Mari_Costa',
+        '2026-01-12T09:15:00',
+        '/img/usuarios/mariana.jpg',
+        0
+    ),
+    (
+        'Rafael Oliveira',
+        'rafael.oliveira@email.com',
+        '123456',
+        'RafaRock',
+        '2026-01-15T10:00:00',
+        '/img/usuarios/rafael.jpg',
+        0
+    ),
+    (
+        'Camila Santos',
+        'camila.santos@email.com',
+        '123456',
+        'CamiPop',
+        '2026-01-18T14:20:00',
+        '/img/usuarios/camila.jpg',
+        0
+    ),
+    (
+        'Bruno Almeida',
+        'bruno.almeida@email.com',
+        '123456',
+        'BrunoBeat',
+        '2026-01-20T16:00:00',
+        '/img/usuarios/bruno.jpg',
+        0
+    ),
+    (
+        'Juliana Ferreira',
+        'juliana.ferreira@email.com',
+        '123456',
+        'Ju_Indie',
+        '2026-01-22T11:30:00',
+        '/img/usuarios/juliana.jpg',
+        0
+    ),
+    -- Administradores (Ids 7 a 12)
+    (
+        'Leandro',
+        'leandro@MusicHub.com',
+        'admin123',
+        'Admin Leandro',
+        '2026-01-05T08:00:00',
+        '/img/usuarios/leandro.jpg',
+        0
+    ),
+    (
+        'Matheus',
+        'matheus@MusicHub.com',
+        'admin123',
+        'Admin Matheus',
+        '2026-01-05T08:05:00',
+        '/img/usuarios/matheus.jpg',
+        0
+    ),
+    (
+        'Pedro',
+        'pedro@MusicHub.com',
+        'admin123',
+        'Admin Pedro',
+        '2026-01-05T08:10:00',
+        '/img/usuarios/pedro.jpg',
+        0
+    ),
+    (
+        'Felipe',
+        'felipe@MusicHub.com',
+        'admin123',
+        'Admin Felipe',
+        '2026-01-05T08:15:00',
+        '/img/usuarios/felipe.jpg',
+        0
+    ),
+    (
+        'Gustavo',
+        'gustavo@MusicHub.com',
+        'admin123',
+        'Admin Gustavo',
+        '2026-01-05T08:20:00',
+        '/img/usuarios/gustavo.jpg',
+        0
+    ),
+    (
+        'Augusto',
+        'augusto@MusicHub.com',
+        'admin123',
+        'Admin Augusto',
+        '2026-01-05T08:25:00',
+        '/img/usuarios/augusto.jpg',
+        0
+    );
+GO
+
+-- ============================================
+-- DML - CLIENTE
+-- ============================================
+INSERT INTO Cliente (
+    IdCliente,
+    Celular,
+    DataNascimento
+)
+VALUES
+    (1, '11987654321', '2002-03-15'),
+    (2, '11987654322', '2001-07-22'),
+    (3, '11987654323', '1999-01-10'),
+    (4, '11987654324', '2003-11-05'),
+    (5, '11987654325', '2000-02-18'),
+    (6, '11987654326', '2004-09-30');
+GO
+
+-- ============================================
+-- DML - ADMINISTRADOR
+-- ============================================
+INSERT INTO Administrador (
+    IdAdministrador,
+    Nome
+)
+VALUES
+    (7,  'Leandro'),
+    (8,  'Matheus'),
+    (9,  'Pedro'),
+    (10, 'Felipe'),
+    (11, 'Gustavo'),
+    (12, 'Augusto');
+GO
+
+-- ============================================
+-- DML - GENERO
+-- ============================================
+INSERT INTO Genero (Nome)
+VALUES
+    ('Rock'),
+    ('Pop'),
+    ('MPB'),
+    ('Hip-Hop / Rap'),
+    ('Eletrônica'),
+    ('Indie'),
+    ('Sertanejo'),
+    ('R&B');
+GO
+
+-- ============================================
+-- DML - ARTISTA
+-- ============================================
+INSERT INTO Artista (
+    Nome,
+    Populares,
+    Discografia
+)
+VALUES
+    (
+        'Legião Urbana',
+        'Tempo Perdido, Pais e Filhos, Eduardo e Mônica',
+        'Dois (1986), Que País É Este (1987), As Quatro Estações (1989)'
+    ),
+    (
+        'The Weeknd',
+        'Blinding Lights, Starboy, Save Your Tears',
+        'Starboy (2016), After Hours (2020), Dawn FM (2022)'
+    ),
+    (
+        'Djavan',
+        'Oceano, Flor de Lis, Samurai',
+        'Luz (1982), Lilás (1984), Coisa de Acender (1992)'
+    ),
+    (
+        'Arctic Monkeys',
+        'Do I Wanna Know?, 505, R U Mine?',
+        'Whatever People Say I Am (2006), AM (2013), Tranquility Base (2018)'
+    ),
+    (
+        'Emicida',
+        'AmarElo, Levanta e Anda, Principia',
+        'O Glorioso Retorno de Quem Nunca Esteve Aqui (2013), AmarElo (2019)'
+    ),
+    (
+        'Alok',
+        'Hear Me Now, Never Let Me Go, Piece of Your Heart',
+        'Controversia Vol. 1 (2020), Singles & Remixes'
+    ),
+    (
+        'Dua Lipa',
+        'Levitating, Don''t Start Now, Houdini',
+        'Dua Lipa (2017), Future Nostalgia (2020), Radical Optimism (2024)'
+    ),
+    (
+        'Jorge & Mateus',
+        'Sosseguei, Pode Chorar, Amo Noite e Dia',
+        'Ao Vivo em Goiânia (2007), A Hora É Agora (2012)'
+    );
+GO
+
+-- ============================================
+-- DML - ALBUM
+-- (Duracao_album e QuantidadeMusicas atualizados via Trigger)
+-- ============================================
+INSERT INTO Album (
+    IdArtista,
+    Titulo,
+    CaminhoImagem
+)
+VALUES
+    (1, 'As Quatro Estações', '/img/albuns/quatro-estacoes.jpg'),
+    (2, 'After Hours',        '/img/albuns/after-hours.jpg'),
+    (3, 'Luz',                '/img/albuns/djavan-luz.jpg'),
+    (4, 'AM',                 '/img/albuns/arctic-am.jpg'),
+    (5, 'AmarElo',            '/img/albuns/amarelo.jpg'),
+    (7, 'Future Nostalgia',   '/img/albuns/future-nostalgia.jpg'),
+    (8, 'A Hora É Agora',     '/img/albuns/a-hora-e-agora.jpg');
+GO
+
+-- ============================================
+-- DML - MUSICA (Duração em segundos)
+-- ============================================
+INSERT INTO Musica (
+    IdArtista,
+    IdAlbum,
+    Nome,
+    Duracao_msc,
+    Producao,
+    Idioma,
+    CaminhoImagem,
+    Numero_faixa
+)
+VALUES
+    -- Legião Urbana - As Quatro Estações (IdAlbum = 1)
+    (1, 1, 'Há Tempos',       196, 'Mayrton Bahia',   'Português', '/img/musicas/ha-tempos.jpg',       1),
+    (1, 1, 'Pais e Filhos',   308, 'Mayrton Bahia',   'Português', '/img/musicas/pais-e-filhos.jpg',   2),
+    (1, 1, 'Quando o Sol Bater na Janela do Teu Quarto', 192, 'Mayrton Bahia', 'Português', '/img/musicas/quando-sol.jpg', 3),
+
+    -- The Weeknd - After Hours (IdAlbum = 2)
+    (2, 2, 'Blinding Lights', 200, 'Max Martin',      'Inglês',    '/img/musicas/blinding-lights.jpg', 9),
+    (2, 2, 'Save Your Tears', 215, 'Max Martin',      'Inglês',    '/img/musicas/save-your-tears.jpg', 11),
+
+    -- Djavan - Luz (IdAlbum = 3)
+    (3, 3, 'Samurai',         288, 'Ronnie Foster',   'Português', '/img/musicas/samurai.jpg',         2),
+    (3, 3, 'Sina',            265, 'Ronnie Foster',   'Português', '/img/musicas/sina.jpg',            4),
+
+    -- Arctic Monkeys - AM (IdAlbum = 4)
+    (4, 4, 'Do I Wanna Know?', 272, 'James Ford',     'Inglês',    '/img/musicas/do-i-wanna-know.jpg', 1),
+    (4, 4, 'R U Mine?',        201, 'James Ford',     'Inglês',    '/img/musicas/r-u-mine.jpg',        2),
+
+    -- Emicida - AmarElo (IdAlbum = 5)
+    (5, 5, 'AmarElo',         321, 'Nave',            'Português', '/img/musicas/amarelo.jpg',         9),
+    (5, 5, 'Principia',       355, 'Nave',            'Português', '/img/musicas/principia.jpg',       1),
+
+    -- Alok - Single sem álbum (IdAlbum = NULL)
+    (6, NULL, 'Hear Me Now',  194, 'Alok & Bruno Martini', 'Inglês', '/img/musicas/hear-me-now.jpg',  NULL),
+
+    -- Dua Lipa - Future Nostalgia (IdAlbum = 6)
+    (7, 6, 'Don''t Start Now', 183, 'Ian Kirkpatrick', 'Inglês',   '/img/musicas/dont-start-now.jpg',  2),
+    (7, 6, 'Levitating',       203, 'Koz',             'Inglês',   '/img/musicas/levitating.jpg',      5),
+
+    -- Jorge & Mateus - A Hora É Agora (IdAlbum = 7)
+    (8, 7, 'A Hora É Agora',   210, 'Dudu Borges',     'Português', '/img/musicas/a-hora-e-agora.jpg', 1);
+GO
+
+-- ============================================
+-- DML - MUSICA_GENERO (Relacionamento N:N)
+-- ============================================
+INSERT INTO Musica_Genero (IdMusica, IdGenero)
+VALUES
+    (1, 1),          -- Há Tempos -> Rock
+    (2, 1),          -- Pais e Filhos -> Rock
+    (3, 1),          -- Quando o Sol Bater -> Rock
+    (4, 2), (4, 8),  -- Blinding Lights -> Pop, R&B
+    (5, 2), (5, 8),  -- Save Your Tears -> Pop, R&B
+    (6, 3),          -- Samurai -> MPB
+    (7, 3),          -- Sina -> MPB
+    (8, 1), (8, 6),  -- Do I Wanna Know? -> Rock, Indie
+    (9, 1), (9, 6),  -- R U Mine? -> Rock, Indie
+    (10, 4), (10, 3),-- AmarElo -> Hip-Hop/Rap, MPB
+    (11, 4),         -- Principia -> Hip-Hop/Rap
+    (12, 5),         -- Hear Me Now -> Eletrônica
+    (13, 2),         -- Don't Start Now -> Pop
+    (14, 2),         -- Levitating -> Pop
+    (15, 7);         -- A Hora É Agora -> Sertanejo
+GO
+
+-- ============================================
+-- DML - FAVORITO (Relacionamento N:N Cliente x Musica)
+-- ============================================
+INSERT INTO Favorito (IdCliente, IdMusica, DataFavorito)
+VALUES
+    -- Lucas (IdCliente = 1)
+    (1, 1,  '2026-09-01 10:00:00'),
+    (1, 4,  '2026-09-02 14:30:00'),
+    (1, 8,  '2026-09-03 09:00:00'),
+    -- Mariana (IdCliente = 2)
+    (2, 6,  '2026-09-03 09:15:00'),
+    (2, 13, '2026-09-04 11:00:00'),
+    (2, 14, '2026-09-05 16:20:00'),
+    -- Rafael (IdCliente = 3)
+    (3, 2,  '2026-09-06 10:30:00'),
+    (3, 8,  '2026-09-07 13:00:00'),
+    (3, 9,  '2026-09-07 14:00:00'),
+    -- Camila (IdCliente = 4)
+    (4, 4,  '2026-09-08 08:45:00'),
+    (4, 12, '2026-09-08 09:00:00'),
+    -- Bruno (IdCliente = 5)
+    (5, 10, '2026-09-09 15:10:00'),
+    (5, 11, '2026-09-09 15:30:00'),
+    -- Juliana (IdCliente = 6)
+    (6, 7,  '2026-09-10 12:00:00'),
+    (6, 15, '2026-09-11 14:00:00');
+GO
+
+-- ============================================
+-- DML - PLAYLIST
+-- (QuantidadeMusicas atualizada via Trigger)
+-- ============================================
+INSERT INTO Playlist (
+    IdUsuario,
+    Nome,
+    CaminhoImagem
+)
+VALUES
+    (1, 'Rock Nacional & Gringo', '/img/playlists/rock-mix.jpg'),
+    (2, 'Hits para Treinar',       '/img/playlists/treino-pop.jpg'),
+    (3, 'Clássicos do Rock',       '/img/playlists/classicos-rock.jpg'),
+    (4, 'Eletrônica & Pop 2026',   '/img/playlists/eletro-pop.jpg'),
+    (5, 'Rap & Poesia',            '/img/playlists/rap-poesia.jpg'),
+    (6, 'Brasilidades',            '/img/playlists/brasilidades.jpg');
+GO
+
+-- ============================================
+-- DML - PLAYLIST_MUSICA
+-- ============================================
+INSERT INTO Playlist_Musica (IdPlaylist, IdMusica)
+VALUES
+    -- Playlist 1 (Lucas - Rock Nacional & Gringo)
+    (1, 1), (1, 2), (1, 8), (1, 9),
+    -- Playlist 2 (Mariana - Hits para Treinar)
+    (2, 4), (2, 12), (2, 13), (2, 14),
+    -- Playlist 3 (Rafael - Clássicos do Rock)
+    (3, 1), (3, 2), (3, 3),
+    -- Playlist 4 (Camila - Eletrônica & Pop 2026)
+    (4, 4), (4, 5), (4, 12), (4, 14),
+    -- Playlist 5 (Bruno - Rap & Poesia)
+    (5, 10), (5, 11), (5, 6),
+    -- Playlist 6 (Juliana - Brasilidades)
+    (6, 6), (6, 7), (6, 10), (6, 15);
+GO
+
+-- 3. Catálogo inicial da Home fornecido pelo grupo
+-- MusicHubLP3 | Catálogo inicial da Home
+-- Dados de demonstração extraídos do HTML original do grupo.
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    DECLARE @Artistas TABLE (Nome NVARCHAR(100) PRIMARY KEY);
+    INSERT INTO @Artistas (Nome) VALUES
+    (N'Travis Scott'),
+    (N'Veigh'),
+    (N'Marília Mendonça'),
+    (N'Henrique & Juliano'),
+    (N'Matuê'),
+    (N'Péricles'),
+    (N'Taylor Swift'),
+    (N'Bruno Mars'),
+    (N'The Weeknd'),
+    (N'Justin Bieber'),
+    (N'G.A'),
+    (N'Diego & Victor Hugo'),
+    (N'Kyan'),
+    (N'Clayton & Romário'),
+    (N'Grelo'),
+    (N'Pedro e Benício'),
+    (N'Canal do Hit'),
+    (N'Don Toliver');
+
+    -- Inserir somente os artistas ainda não cadastrados.
+    INSERT INTO dbo.Artista (Nome)
+    SELECT s.Nome FROM @Artistas s
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Artista a WHERE a.Nome = s.Nome);
+
+    IF EXISTS (SELECT 1 FROM @Artistas s JOIN dbo.Artista a ON a.Nome = s.Nome
+               GROUP BY s.Nome HAVING COUNT(*) > 1)
+        THROW 50001, 'Existem artistas duplicados no catalogo. Confira os nomes antes de executar.', 1;
+
+    -- Fotos dos artistas com imagens correspondentes no material original.
+    -- Preserva as fotos já preenchidas.
+    UPDATE a SET CaminhoImagem = i.Caminho
+    FROM dbo.Artista a
+    INNER JOIN (VALUES
+        (N'Travis Scott', N'/imagens/travis.svg'),
+        (N'Veigh', N'/imagens/veigh.svg'),
+        (N'Marília Mendonça', N'/imagens/marilia.svg'),
+        (N'Henrique & Juliano', N'/imagens/henrique-juliano.svg'),
+        (N'Matuê', N'/imagens/matue.svg'),
+        (N'Péricles', N'/imagens/pericles.svg'),
+        (N'Taylor Swift', N'/imagens/taylor.svg'),
+        (N'Bruno Mars', N'/imagens/bruno.svg'),
+        (N'The Weeknd', N'/imagens/the-weeknd.svg'),
+        (N'Justin Bieber', N'/imagens/justin.svg')
+    ) AS i(Nome, Caminho) ON a.Nome = i.Nome
+    WHERE NULLIF(LTRIM(RTRIM(a.CaminhoImagem)), '') IS NULL;
+
+    DECLARE @Albuns TABLE (Artista NVARCHAR(100), Titulo NVARCHAR(200), Imagem NVARCHAR(255));
+    INSERT INTO @Albuns VALUES
+    (N'Travis Scott', N'ASTROWORLD', N'/imagens/astro.png'),
+    (N'Travis Scott', N'UTOPIA', N'/imagens/utopia.png'),
+    (N'Travis Scott', N'Birds in the Trap Sing McKnight', N'/imagens/birds.png'),
+    (N'Travis Scott', N'Rodeo', N'/imagens/rodeo.png'),
+    (N'Don Toliver', N'Life of a DON', NULL);
+
+    INSERT INTO dbo.Album (IdArtista, Titulo, CaminhoImagem)
+    SELECT a.IdArtista, s.Titulo, s.Imagem
+    FROM @Albuns s JOIN dbo.Artista a ON a.Nome = s.Artista
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Album b WHERE b.IdArtista = a.IdArtista AND b.Titulo = s.Titulo);
+
+    IF EXISTS (SELECT 1 FROM @Albuns s JOIN dbo.Artista a ON a.Nome = s.Artista
+               JOIN dbo.Album b ON b.IdArtista = a.IdArtista AND b.Titulo = s.Titulo
+               GROUP BY s.Artista, s.Titulo HAVING COUNT(*) > 1)
+        THROW 50002, 'Existem albuns duplicados no catalogo. Confira os titulos antes de executar.', 1;
+
+    -- Completa apenas capas ausentes; preserva as imagens já cadastradas.
+    UPDATE b SET CaminhoImagem = s.Imagem
+    FROM dbo.Album b JOIN dbo.Artista a ON a.IdArtista = b.IdArtista
+    JOIN @Albuns s ON s.Artista = a.Nome AND s.Titulo = b.Titulo
+    WHERE NULLIF(LTRIM(RTRIM(b.CaminhoImagem)), '') IS NULL AND s.Imagem IS NOT NULL;
+
+    DECLARE @Musicas TABLE (Artista NVARCHAR(100), Nome NVARCHAR(200), Album NVARCHAR(200),
+        Imagem NVARCHAR(255), Duracao INT, Faixa INT, Producao NVARCHAR(100), Idioma NVARCHAR(50));
+    INSERT INTO @Musicas VALUES
+    (N'G.A', N'minha preferida', NULL, N'/imagens/minha-preferida.svg', NULL, NULL, NULL, NULL),
+    (N'Diego & Victor Hugo', N'Tubarões (Ao vivo)', NULL, N'/imagens/tubaroes.svg', NULL, NULL, NULL, NULL),
+    (N'Kyan', N'Baby Cê é gata', NULL, N'/imagens/baby-ce-e-gata.svg', NULL, NULL, NULL, NULL),
+    (N'Travis Scott', N'goosebumps', N'Birds in the Trap Sing McKnight', N'/imagens/goosebumps.png', 243, 9, N'Cardo e Yung Exclusive', N'Inglês'),
+    (N'Clayton & Romário', N'Chuva de Bençãos', NULL, N'/imagens/chuva.svg', NULL, NULL, NULL, NULL),
+    (N'Grelo', N'O Rosto e o Resto', NULL, N'/imagens/rosto.svg', NULL, NULL, NULL, NULL),
+    (N'Pedro e Benício', N'Lembrança Boa', NULL, N'/imagens/lembranca.svg', NULL, NULL, NULL, NULL),
+    (N'Canal do Hit', N'Príncipe Encantado', NULL, N'/imagens/principe.svg', NULL, NULL, NULL, NULL),
+    (N'Travis Scott', N'FE!N', N'UTOPIA', N'/imagens/fein.png', 191, 8, N'Jahaan Sweet e BNYX', N'Inglês'),
+    (N'Travis Scott', N'SICKO MODE', N'ASTROWORLD', N'/imagens/astro.png', 312, 3, N'Hit-Boy, OZ e Tay Keith', N'Inglês'),
+    (N'Travis Scott', N'HIGHEST IN THE ROOM', NULL, N'/imagens/highest.png', 175, 1, N'OZ e Nik D', N'Inglês'),
+    (N'Don Toliver', N'You', N'Life of a DON', N'/imagens/you.png', 213, 8, N'WondaGurl', N'Inglês');
+
+    IF EXISTS (SELECT 1 FROM @Musicas s JOIN dbo.Artista a ON a.Nome = s.Artista
+               JOIN dbo.Musica m ON m.IdArtista = a.IdArtista AND m.Nome = s.Nome
+               GROUP BY s.Artista, s.Nome HAVING COUNT(*) > 1)
+        THROW 50003, 'Existem musicas duplicadas no catalogo. Confira os titulos antes de executar.', 1;
+
+    -- IdAlbum pode ser NULL para uma faixa sem álbum.
+    INSERT INTO dbo.Musica (IdArtista, IdAlbum, Nome, CaminhoImagem, Duracao_msc, Numero_faixa, Producao, Idioma)
+    SELECT a.IdArtista, b.IdAlbum, s.Nome, s.Imagem, s.Duracao, s.Faixa, s.Producao, s.Idioma
+    FROM @Musicas s JOIN dbo.Artista a ON a.Nome = s.Artista
+    LEFT JOIN dbo.Album b ON b.IdArtista = a.IdArtista AND b.Titulo = s.Album
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Musica m WHERE m.IdArtista = a.IdArtista AND m.Nome = s.Nome);
+
+    UPDATE m SET CaminhoImagem = s.Imagem
+    FROM dbo.Musica m JOIN dbo.Artista a ON a.IdArtista = m.IdArtista
+    JOIN @Musicas s ON s.Artista = a.Nome AND s.Nome = m.Nome
+    WHERE NULLIF(LTRIM(RTRIM(m.CaminhoImagem)), '') IS NULL;
+
+    COMMIT TRANSACTION;
+    PRINT 'Catalogo inicial importado com sucesso.';
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+GO
+
+
+-- 4. Atualização consolidada dos caminhos de artistas, álbuns e músicas
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF DB_NAME() <> N'MusicHubLP'
+    THROW 50001, N'Selecione o banco MusicHubLP.', 1;
+
+DECLARE @Plano TABLE (
+    Item int IDENTITY PRIMARY KEY,
+    Tipo char(1) NOT NULL,
+    Artista nvarchar(100) NOT NULL,
+    Titulo nvarchar(200) NULL,
+    Album nvarchar(200) NULL,
+    ArquivoAntigo varchar(255) NULL,
+    Novo varchar(255) NULL
+);
+
+-- A = artista, B = álbum, M = música.
+INSERT @Plano (Tipo, Artista, Titulo, Album, ArquivoAntigo, Novo) VALUES
+('A', N'Legião Urbana', NULL, NULL, NULL, '/imagens/legiao-urbana.jpg'),
+('A', N'The Weeknd', NULL, NULL, NULL, '/imagens/the-weeknd.svg'),
+('A', N'Djavan', NULL, NULL, NULL, '/imagens/djavan.jpg'),
+('A', N'Arctic Monkeys', NULL, NULL, NULL, '/imagens/arctic-monkeys.jpg'),
+('A', N'Emicida', NULL, NULL, NULL, '/imagens/emicida.jpg'),
+('A', N'Alok', NULL, NULL, NULL, '/imagens/alok.jpg'),
+('A', N'Dua Lipa', NULL, NULL, NULL, '/imagens/dua-lipa.jpg'),
+('A', N'Jorge & Mateus', NULL, NULL, NULL, '/imagens/jorge-e-mateus.jpg'),
+('A', N'Bruno Mars', NULL, NULL, NULL, '/imagens/bruno.svg'),
+('A', N'Canal do Hit', NULL, NULL, NULL, '/imagens/canal-do-hit.webp'),
+('A', N'Clayton & Romário', NULL, NULL, NULL, '/imagens/Clayton&Romario.webp'),
+('A', N'Diego & Victor Hugo', NULL, NULL, NULL, '/imagens/Diego&Victor.webp'),
+('A', N'Don Toliver', NULL, NULL, NULL, '/imagens/don-toliver.webp'),
+('A', N'G.A', NULL, NULL, NULL, '/imagens/g.a.webp'),
+('A', N'Grelo', NULL, NULL, NULL, '/imagens/grelo.webp'),
+('A', N'Henrique & Juliano', NULL, NULL, NULL, '/imagens/henrique-juliano.svg'),
+('A', N'Justin Bieber', NULL, NULL, NULL, '/imagens/justin.svg'),
+('A', N'Kyan', NULL, NULL, NULL, '/imagens/kyan.webp'),
+('A', N'Marília Mendonça', NULL, NULL, NULL, '/imagens/marilia.svg'),
+('A', N'Matuê', NULL, NULL, NULL, '/imagens/matue.svg'),
+('A', N'Pedro e Benício', NULL, NULL, NULL, '/imagens/pedro&benicio.webp'),
+('A', N'Péricles', NULL, NULL, NULL, '/imagens/pericles.svg'),
+('A', N'Taylor Swift', NULL, NULL, NULL, '/imagens/taylor.svg'),
+('A', N'Travis Scott', NULL, NULL, NULL, '/imagens/travis.svg'),
+('A', N'Veigh', NULL, NULL, NULL, '/imagens/veigh.svg'),
+('B', N'Legião Urbana', N'As Quatro Estações', NULL, 'quatro-estacoes.jpg', '/imagens/quatro-estacoes.jpg'),
+('B', N'The Weeknd', N'After Hours', NULL, 'after-hours.jpg', '/imagens/after-hours.jpg'),
+('B', N'Djavan', N'Luz', NULL, 'djavan-luz.jpg', '/imagens/djavan-luz.jpg'),
+('B', N'Arctic Monkeys', N'AM', NULL, 'arctic-am.jpg', '/imagens/arctic-am.jpg'),
+('B', N'Emicida', N'AmarElo', NULL, 'amarelo.jpg', '/imagens/amarelo.jpg'),
+('B', N'Dua Lipa', N'Future Nostalgia', NULL, 'future-nostalgia.jpg', '/imagens/future-nostalgia.jpg'),
+('B', N'Jorge & Mateus', N'A Hora É Agora', NULL, 'a-hora-e-agora.jpg', '/imagens/a-hora-e-agora.jpg'),
+('B', N'Don Toliver', N'Life of a DON', NULL, NULL, '/imagens/you.png'),
+('M', N'Legião Urbana', N'Há Tempos', N'As Quatro Estações', 'ha-tempos.jpg', '/imagens/quatro-estacoes.jpg'),
+('M', N'Legião Urbana', N'Pais e Filhos', N'As Quatro Estações', 'pais-e-filhos.jpg', '/imagens/quatro-estacoes.jpg'),
+('M', N'Legião Urbana', N'Quando o Sol Bater na Janela do Teu Quarto', N'As Quatro Estações', 'quando-sol.jpg', '/imagens/quatro-estacoes.jpg'),
+('M', N'The Weeknd', N'Blinding Lights', N'After Hours', 'blinding-lights.jpg', '/imagens/after-hours.jpg'),
+('M', N'The Weeknd', N'Save Your Tears', N'After Hours', 'save-your-tears.jpg', '/imagens/after-hours.jpg'),
+('M', N'Djavan', N'Samurai', N'Luz', 'samurai.jpg', '/imagens/djavan-luz.jpg'),
+('M', N'Djavan', N'Sina', N'Luz', 'sina.jpg', '/imagens/djavan-luz.jpg'),
+('M', N'Arctic Monkeys', N'Do I Wanna Know?', N'AM', 'do-i-wanna-know.jpg', '/imagens/arctic-am.jpg'),
+('M', N'Arctic Monkeys', N'R U Mine?', N'AM', 'r-u-mine.jpg', '/imagens/arctic-am.jpg'),
+('M', N'Emicida', N'AmarElo', N'AmarElo', 'amarelo.jpg', '/imagens/amarelo.jpg'),
+('M', N'Emicida', N'Principia', N'AmarElo', 'principia.jpg', '/imagens/amarelo.jpg'),
+('M', N'Alok', N'Hear Me Now', NULL, 'hear-me-now.jpg', NULL),
+('M', N'Dua Lipa', N'Don''t Start Now', N'Future Nostalgia', 'dont-start-now.jpg', '/imagens/future-nostalgia.jpg'),
+('M', N'Dua Lipa', N'Levitating', N'Future Nostalgia', 'levitating.jpg', '/imagens/future-nostalgia.jpg'),
+('M', N'Jorge & Mateus', N'A Hora É Agora', N'A Hora É Agora', 'a-hora-e-agora.jpg', '/imagens/a-hora-e-agora.jpg');
+
+DECLARE @Alvos TABLE (
+    Item int NOT NULL,
+    Id int NOT NULL,
+    Anterior varchar(255) NULL,
+    Aplicar bit NOT NULL DEFAULT 0
+);
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    INSERT @Alvos (Item, Id, Anterior)
+    SELECT p.Item, a.IdArtista, a.CaminhoImagem
+    FROM @Plano p JOIN dbo.Artista a WITH (UPDLOCK, HOLDLOCK)
+        ON p.Tipo = 'A' AND a.Nome = p.Artista
+    UNION ALL
+    SELECT p.Item, b.IdAlbum, b.CaminhoImagem
+    FROM @Plano p JOIN dbo.Artista a WITH (HOLDLOCK)
+        ON p.Tipo = 'B' AND a.Nome = p.Artista
+    JOIN dbo.Album b WITH (UPDLOCK, HOLDLOCK)
+        ON b.IdArtista = a.IdArtista AND b.Titulo = p.Titulo
+    UNION ALL
+    SELECT p.Item, m.IdMusica, m.CaminhoImagem
+    FROM @Plano p JOIN dbo.Artista a WITH (HOLDLOCK)
+        ON p.Tipo = 'M' AND a.Nome = p.Artista
+    JOIN dbo.Musica m WITH (UPDLOCK, HOLDLOCK)
+        ON m.IdArtista = a.IdArtista AND m.Nome = p.Titulo
+    LEFT JOIN dbo.Album b WITH (HOLDLOCK) ON b.IdAlbum = m.IdAlbum
+    WHERE (p.Album IS NULL AND m.IdAlbum IS NULL)
+       OR (p.Album = b.Titulo AND b.IdArtista = a.IdArtista);
+
+    IF EXISTS (SELECT 1 FROM @Alvos GROUP BY Item HAVING COUNT(*) > 1)
+        THROW 50002, N'Identificação ambígua no catálogo. Nenhuma alteração aplicada.', 1;
+
+    UPDATE t SET Aplicar = 1
+    FROM @Alvos t JOIN @Plano p ON p.Item = t.Item
+    WHERE (p.Novo IS NOT NULL AND NULLIF(LTRIM(RTRIM(t.Anterior)), '') IS NULL)
+       OR (p.Tipo = 'B' AND t.Anterior = '/img/albuns/' + p.ArquivoAntigo)
+       OR (p.Tipo = 'M' AND t.Anterior = '/img/musicas/' + p.ArquivoAntigo);
+
+    UPDATE a SET CaminhoImagem = p.Novo
+    FROM dbo.Artista a JOIN @Alvos t ON t.Id = a.IdArtista AND t.Aplicar = 1
+    JOIN @Plano p ON p.Item = t.Item AND p.Tipo = 'A';
+
+    UPDATE b SET CaminhoImagem = p.Novo
+    FROM dbo.Album b JOIN @Alvos t ON t.Id = b.IdAlbum AND t.Aplicar = 1
+    JOIN @Plano p ON p.Item = t.Item AND p.Tipo = 'B';
+
+    UPDATE m SET CaminhoImagem = p.Novo
+    FROM dbo.Musica m JOIN @Alvos t ON t.Id = m.IdMusica AND t.Aplicar = 1
+    JOIN @Plano p ON p.Item = t.Item AND p.Tipo = 'M';
+
+    COMMIT TRANSACTION;
+
+    SELECT CASE p.Tipo WHEN 'A' THEN N'Artista' WHEN 'B' THEN N'Álbum' ELSE N'Música' END AS Tipo,
+           p.Artista, p.Titulo, p.Album, t.Id, t.Anterior,
+           CASE WHEN t.Aplicar = 1 THEN p.Novo ELSE t.Anterior END AS CaminhoFinal,
+           CASE WHEN t.Id IS NULL THEN N'Registro ausente'
+                WHEN p.Novo IS NULL AND (t.Aplicar = 1 OR NULLIF(LTRIM(RTRIM(t.Anterior)), '') IS NULL)
+                    THEN N'Capa pendente'
+                WHEN t.Aplicar = 1 THEN N'Atualizado'
+                WHEN t.Anterior = p.Novo THEN N'Já atualizado'
+                ELSE N'Caminho existente preservado' END AS Situacao
+    FROM @Plano p LEFT JOIN @Alvos t ON t.Item = p.Item
+    ORDER BY p.Tipo, p.Artista, p.Titulo;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+GO
+
+-- 5. Edições padrão de ASTROWORLD e After Hours
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF DB_NAME() <> N'MusicHubLP'
+    THROW 50001, N'Selecione o banco MusicHubLP.', 1;
+
+DECLARE @Albuns TABLE (
+    Codigo char(1) PRIMARY KEY, Artista nvarchar(100), Titulo nvarchar(200),
+    Capa varchar(255), Genero nvarchar(100)
+);
+INSERT @Albuns VALUES
+('A', N'Travis Scott', N'ASTROWORLD', '/imagens/astro.png', N'Hip-Hop / Rap'),
+('H', N'The Weeknd', N'After Hours', '/imagens/after-hours.jpg', N'R&B');
+
+-- Edições padrão. Durações em segundos inteiros, a partir do Apple Music.
+DECLARE @Faixas TABLE (
+    Codigo char(1), Numero int, Nome nvarchar(200), Segundos int, Producao nvarchar(100),
+    PRIMARY KEY (Codigo, Numero)
+);
+INSERT @Faixas VALUES
+('A', 1, N'STARGAZING', 270, N'Sonny Digital, B Wheezy, B Korn, 30 Roc'),
+('A', 2, N'CAROUSEL', 180, N'Hit-Boy'),
+('A', 3, N'SICKO MODE', 312, N'Tay Keith, OZ, Rogét Chahayed, CuBeatz, Hit-Boy'),
+('A', 4, N'R.I.P. SCREW', 185, N'FKi 1st, Travis Scott'),
+('A', 5, N'STOP TRYING TO BE GOD', 338, N'J Beatzz, Travis Scott, Mike Dean'),
+('A', 6, N'NO BYSTANDERS', 218, N'Gezin, WondaGurl, TM88, Mike Dean'),
+('A', 7, N'SKELETONS', 145, N'Tame Impala'),
+('A', 8, N'WAKE UP', 231, N'Sevn Thomas, Wallis Lane, Frank Dukes'),
+('A', 9, N'5% TINT', 196, N'FKi 1st'),
+('A', 10, N'NC-17', 156, N'Boi-1da, CuBeatz'),
+('A', 11, N'ASTROTHUNDER', 142, N'Frank Dukes, John Mayer, Travis Scott, Thundercat'),
+('A', 12, N'YOSEMITE', 150, N'Turbo, June James'),
+('A', 13, N'CAN''T SAY', 198, N'WondaGurl, Frank Dukes'),
+('A', 14, N'WHO? WHAT!', 176, N'30 Roc, Cardo'),
+('A', 15, N'BUTTERFLY EFFECT', 190, N'Murda Beatz'),
+('A', 16, N'HOUSTONFORNICATION', 217, N'Sevn Thomas, Wallis Lane'),
+('A', 17, N'COFFEE BEAN', 209, N'Nineteen85'),
+('H', 1, N'Alone Again', 250, N'The Weeknd, Illangelo, DaHeala, Frank Dukes'),
+('H', 2, N'Too Late', 239, N'The Weeknd, Illangelo, DaHeala, Ricky Reed, Nate Mercereau'),
+('H', 3, N'Hardest To Love', 211, N'The Weeknd, Max Martin, Oscar Holter'),
+('H', 4, N'Scared To Live', 191, N'The Weeknd, Max Martin, Oscar Holter, OPN'),
+('H', 5, N'Snowchild', 247, N'The Weeknd, Illangelo, DaHeala'),
+('H', 6, N'Escape From LA', 355, N'The Weeknd, Metro Boomin, Illangelo'),
+('H', 7, N'Heartless', 198, N'The Weeknd, Metro Boomin, Illangelo, Dre Moon'),
+('H', 8, N'Faith', 283, N'The Weeknd, Metro Boomin, Illangelo'),
+('H', 9, N'Blinding Lights', 200, N'The Weeknd, Max Martin, Oscar Holter'),
+('H', 10, N'In Your Eyes', 237, N'The Weeknd, Max Martin, Oscar Holter'),
+('H', 11, N'Save Your Tears', 215, N'The Weeknd, Max Martin, Oscar Holter'),
+('H', 12, N'Repeat After Me (Interlude)', 195, N'Kevin Parker, OPN'),
+('H', 13, N'After Hours', 361, N'The Weeknd, Illangelo, DaHeala, Mario Winans'),
+('H', 14, N'Until I Bleed Out', 190, N'The Weeknd, Metro Boomin, OPN, Prince 85, Notinbed');
+
+DECLARE @Destinos TABLE (Codigo char(1) PRIMARY KEY, IdArtista int NOT NULL, IdAlbum int NOT NULL);
+DECLARE @Existentes TABLE (Codigo char(1), Numero int, IdMusica int);
+DECLARE @Inseridas TABLE (IdMusica int PRIMARY KEY, IdAlbum int NOT NULL);
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    INSERT @Destinos
+    SELECT cfg.Codigo, ar.IdArtista, al.IdAlbum
+    FROM @Albuns cfg
+    JOIN dbo.Artista ar WITH (HOLDLOCK) ON ar.Nome = cfg.Artista
+    JOIN dbo.Album al WITH (UPDLOCK, HOLDLOCK)
+        ON al.IdArtista = ar.IdArtista AND al.Titulo = cfg.Titulo;
+
+    IF (SELECT COUNT(*) FROM @Destinos) <> 2
+        THROW 50002, N'Os dois álbuns precisam estar cadastrados com seus artistas.', 1;
+
+    INSERT @Existentes
+    SELECT f.Codigo, f.Numero, m.IdMusica
+    FROM @Faixas f JOIN @Destinos d ON d.Codigo = f.Codigo
+    JOIN dbo.Musica m WITH (UPDLOCK, HOLDLOCK)
+        ON m.IdAlbum = d.IdAlbum AND m.IdArtista = d.IdArtista
+       AND REPLACE(m.Nome, NCHAR(8217), '''') = f.Nome;
+
+    IF EXISTS (SELECT 1 FROM @Existentes GROUP BY Codigo, Numero HAVING COUNT(*) > 1)
+        THROW 50003, N'Há faixas duplicadas em um dos álbuns. Revise o cadastro.', 1;
+
+    IF EXISTS (
+        SELECT 1 FROM @Faixas f JOIN @Destinos d ON d.Codigo = f.Codigo
+        JOIN dbo.Musica m WITH (UPDLOCK, HOLDLOCK)
+            ON (m.IdAlbum = d.IdAlbum AND m.Numero_faixa = f.Numero)
+            OR (m.IdAlbum IS NULL AND m.IdArtista = d.IdArtista
+                AND REPLACE(m.Nome, NCHAR(8217), '''') = f.Nome)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM @Existentes e WHERE e.Codigo = f.Codigo AND e.Numero = f.Numero
+        )
+    )
+        THROW 50004, N'Há um título sem álbum ou um número de faixa ocupado. Revise antes de completar o catálogo.', 1;
+
+    INSERT dbo.Musica (IdArtista, IdAlbum, Nome, Duracao_msc, Producao, Idioma, CaminhoImagem, Numero_faixa)
+    OUTPUT inserted.IdMusica, inserted.IdAlbum INTO @Inseridas
+    SELECT d.IdArtista, d.IdAlbum, f.Nome, f.Segundos, f.Producao, N'Inglês', cfg.Capa, f.Numero
+    FROM @Faixas f JOIN @Destinos d ON d.Codigo = f.Codigo
+    JOIN @Albuns cfg ON cfg.Codigo = f.Codigo
+    WHERE NOT EXISTS (
+        SELECT 1 FROM @Existentes e WHERE e.Codigo = f.Codigo AND e.Numero = f.Numero
+    );
+
+    INSERT dbo.Musica_Genero (IdMusica, IdGenero)
+    SELECT i.IdMusica, g.IdGenero
+    FROM @Inseridas i JOIN @Destinos d ON d.IdAlbum = i.IdAlbum
+    JOIN @Albuns cfg ON cfg.Codigo = d.Codigo
+    JOIN (SELECT Nome, MIN(IdGenero) AS IdGenero FROM dbo.Genero GROUP BY Nome HAVING COUNT(*) = 1) g
+        ON g.Nome = cfg.Genero;
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+
+SELECT COUNT(*) AS FaixasInseridas FROM @Inseridas;
+SELECT a.Titulo, a.QuantidadeMusicas, a.Duracao_album AS DuracaoTotalEmSegundos
+FROM @Destinos d JOIN dbo.Album a ON a.IdAlbum = d.IdAlbum
+ORDER BY a.Titulo;
+SELECT a.Titulo AS Album, m.Numero_faixa, m.Nome, m.Duracao_msc AS DuracaoEmSegundos, m.CaminhoImagem
+FROM @Destinos d JOIN dbo.Album a ON a.IdAlbum = d.IdAlbum
+JOIN dbo.Musica m ON m.IdAlbum = a.IdAlbum
+ORDER BY a.Titulo, CASE WHEN m.Numero_faixa > 0 THEN 0 ELSE 1 END, m.Numero_faixa, m.Nome;
+GO
+
+-- 6. Ampliação do catálogo e capas finais
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF DB_NAME() <> N'MusicHubLP'
+    THROW 50001, N'Selecione o banco MusicHubLP.', 1;
+
+DECLARE @Artistas TABLE (Nome nvarchar(100) PRIMARY KEY, Foto varchar(255));
+INSERT @Artistas VALUES (N'The Weeknd','/imagens/the-weeknd.svg'), (N'Drake','/imagens/drake.jpg');
+
+DECLARE @Albuns TABLE (Codigo char(1) PRIMARY KEY, Artista nvarchar(100), Titulo nvarchar(200), Capa varchar(255), Genero nvarchar(100));
+INSERT @Albuns VALUES
+('S',N'The Weeknd',N'Starboy','/imagens/starboy.png',N'R&B'),
+('T',N'Drake',N'Take Care','/imagens/take-care.jpg',N'Hip-Hop / Rap'),
+('V',N'Drake',N'Views','/imagens/views.jpg',N'Hip-Hop / Rap');
+
+-- Take Care segue o CD padrão de 17 faixas. Views segue o lançamento original de 20.
+DECLARE @Faixas TABLE (Codigo char(1), Numero int, Nome nvarchar(200), Segundos int, Producao nvarchar(100), PRIMARY KEY (Codigo, Numero));
+INSERT @Faixas VALUES
+('S',1,N'Starboy',230,N'Daft Punk, Doc McKinney, Cirkut, The Weeknd'),
+('S',2,N'Party Monster',249,N'Ben Billions, Doc McKinney, The Weeknd'),
+('S',3,N'False Alarm',220,N'Doc McKinney, The Weeknd, Cirkut, Mano'),
+('S',4,N'Reminder',218,N'Doc McKinney, Mano, Cirkut'),
+('S',5,N'Rockin''',232,N'Max Martin, Ali Payami, The Weeknd'),
+('S',6,N'Secrets',265,N'Doc McKinney, The Weeknd, Cirkut'),
+('S',7,N'True Colors',206,N'Benny Blanco, Cashmere Cat, The Weeknd, Jake One, Swish'),
+('S',8,N'Stargirl Interlude',111,N'Doc McKinney, Labrinth'),
+('S',9,N'Sidewalks',231,N'Doc McKinney, Bobby Raps, Ali Shaheed Muhammad'),
+('S',10,N'Six Feet Under',237,N'Doc McKinney, Cirkut, Metro Boomin, Ben Billions, The Weeknd'),
+('S',11,N'Love To Lay',223,N'Max Martin, Ali Payami, The Weeknd'),
+('S',12,N'A Lonely Night',220,N'Max Martin, Ali Payami'),
+('S',13,N'Attention',197,N'Benny Blanco, Cashmere Cat, Frank Dukes, The Weeknd'),
+('S',14,N'Ordinary Life',221,N'Doc McKinney, Cirkut'),
+('S',15,N'Nothing Without You',198,N'Diplo, Ben Billions, The Weeknd, Cirkut'),
+('S',16,N'All I Know',321,N'Ben Billions, Cashmere Cat, The Weeknd'),
+('S',17,N'Die For You',260,N'Doc McKinney, Cirkut, The Weeknd, Cashmere Cat, Prince 85'),
+('S',18,N'I Feel It Coming',269,N'Daft Punk, Doc McKinney, Cirkut, The Weeknd'),
+('T',1,N'Over My Dead Body',272,N'40, Chantal Kreviazuk'),
+('T',2,N'Shot for Me',224,N'40'),
+('T',3,N'Headlines',206,N'Boi-1da, 40'),
+('T',4,N'Crew Love',208,N'Illangelo, The Weeknd, 40'),
+('T',5,N'Take Care',277,N'Jamie xx, 40'),
+('T',6,N'Marvins Room / Buried Alive Interlude',495,N'40, Supa Dups'),
+('T',7,N'Under Ground Kings',212,N'T-Minus, 40'),
+('T',8,N'We''ll Be Fine',248,N'T-Minus, 40'),
+('T',9,N'Make Me Proud',216,N'T-Minus'),
+('T',10,N'Lord Knows',307,N'Just Blaze'),
+('T',11,N'Cameras / Good Ones Go Interlude',434,N'40, Drake'),
+('T',12,N'Doing It Wrong',265,N'40'),
+('T',13,N'The Real Her',321,N'40, Drake'),
+('T',14,N'Look What You''ve Done',301,N'Chase N. Cashe, 40'),
+('T',15,N'HYFR (Hell Ya Fuckin'' Right)',206,N'T-Minus'),
+('T',16,N'Practice',237,N'40, Drake'),
+('T',17,N'The Ride',351,N'Doc McKinney, The Weeknd'),
+('V',1,N'Keep the Family Close',328,N'Maneesh Bidaye'),
+('V',2,N'9',255,N'40, Boi-1da, Bryan Alexander Morgan'),
+('V',3,N'U With Me?',297,N'40, Kanye West, DJ Dahi, Riera, Axlfolie, Vinylz, OZ'),
+('V',4,N'Feel No Ways',240,N'Jordan Ullman, 40, Kanye West'),
+('V',5,N'Hype',209,N'Boi-1da, Nineteen85, The Beat Bully, CuBeatz'),
+('V',6,N'Weston Road Flows',253,N'40, Stwo'),
+('V',7,N'Redemption',333,N'40'),
+('V',8,N'With You',195,N'Murda Beatz, Nineteen85'),
+('V',9,N'Faithful',290,N'40, Boi-1da, Nineteen85'),
+('V',10,N'Still Here',189,N'Daxz, 40, Maneesh Bidaye'),
+('V',11,N'Controlla',245,N'Boi-1da, Supa Dups, Allen Ritter, Di Genius'),
+('V',12,N'One Dance',173,N'Nineteen85, 40, Wizkid, DJ Maphorisa'),
+('V',13,N'Grammys',220,N'40, Southside, Cardo, Yung Exclusive'),
+('V',14,N'Childs Play',241,N'40, Metro Boomin, Jordan Ullman, Nineteen85'),
+('V',15,N'Pop Style',212,N'Sevn Thomas, Frank Dukes, Boi-1da, 40'),
+('V',16,N'Too Good',263,N'Nineteen85, Supa Dups'),
+('V',17,N'Summers Over Interlude',106,N'Maneesh Bidaye'),
+('V',18,N'Fire & Desire',238,N'40, Hagler, Jordan Lewis'),
+('V',19,N'Views',311,N'Maneesh Bidaye, 40, Boi-1da'),
+('V',20,N'Hotline Bling',267,N'Nineteen85');
+
+DECLARE @Destinos TABLE (Codigo char(1) PRIMARY KEY, IdArtista int NOT NULL, IdAlbum int NOT NULL);
+DECLARE @Titulos TABLE (IdMusica int PRIMARY KEY, IdArtista int, IdAlbum int NULL, Numero int NULL, Duracao int NULL, Nome nvarchar(200));
+DECLARE @Vinculos TABLE (Codigo char(1), Numero int, IdMusica int);
+DECLARE @Novas TABLE (IdMusica int PRIMARY KEY, IdAlbum int);
+DECLARE @Associadas TABLE (IdMusica int PRIMARY KEY, IdAlbum int);
+DECLARE @ArtistasNovos int, @AlbunsNovos int, @CapasCorrigidas int;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    IF EXISTS (
+        SELECT a.Nome FROM dbo.Artista a WITH (UPDLOCK,HOLDLOCK)
+        JOIN @Artistas p ON p.Nome=a.Nome GROUP BY a.Nome HAVING COUNT(*)>1
+    )
+        THROW 50002, N'Artista duplicado. Revise o cadastro.', 1;
+
+    INSERT dbo.Artista (Nome,CaminhoImagem)
+    SELECT p.Nome,p.Foto FROM @Artistas p
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Artista a WITH (UPDLOCK,HOLDLOCK) WHERE a.Nome=p.Nome);
+    SET @ArtistasNovos=@@ROWCOUNT;
+
+    IF EXISTS (
+        SELECT p.Codigo FROM @Albuns p JOIN dbo.Artista ar ON ar.Nome=p.Artista
+        JOIN dbo.Album a WITH (UPDLOCK,HOLDLOCK) ON a.IdArtista=ar.IdArtista AND a.Titulo=p.Titulo
+        GROUP BY p.Codigo HAVING COUNT(*)>1
+    )
+        THROW 50003, N'Álbum duplicado para o mesmo artista.', 1;
+
+    INSERT dbo.Album (IdArtista,Titulo,CaminhoImagem)
+    SELECT ar.IdArtista,p.Titulo,p.Capa FROM @Albuns p JOIN dbo.Artista ar ON ar.Nome=p.Artista
+    WHERE NOT EXISTS (
+        SELECT 1 FROM dbo.Album a WITH (UPDLOCK,HOLDLOCK)
+        WHERE a.IdArtista=ar.IdArtista AND a.Titulo=p.Titulo
+    );
+    SET @AlbunsNovos=@@ROWCOUNT;
+
+    INSERT @Destinos
+    SELECT p.Codigo,ar.IdArtista,a.IdAlbum FROM @Albuns p JOIN dbo.Artista ar ON ar.Nome=p.Artista
+    JOIN dbo.Album a WITH (UPDLOCK,HOLDLOCK) ON a.IdArtista=ar.IdArtista AND a.Titulo=p.Titulo;
+
+    -- Corrige as capas dos três álbuns quando eles já estavam cadastrados.
+    UPDATE a SET CaminhoImagem=p.Capa
+    FROM dbo.Album a JOIN @Destinos d ON d.IdAlbum=a.IdAlbum JOIN @Albuns p ON p.Codigo=d.Codigo
+    WHERE a.CaminhoImagem IS NULL OR a.CaminhoImagem<>p.Capa;
+    SET @CapasCorrigidas=@@ROWCOUNT;
+
+    -- Aceita apóstrofos tipográficos e sufixos de participação ignorados na comparação.
+    INSERT @Titulos
+    SELECT m.IdMusica,m.IdArtista,m.IdAlbum,m.Numero_faixa,m.Duracao_msc,
+        REPLACE(LEFT(REPLACE(CONVERT(nvarchar(200),m.Nome), N' (featuring ', N' (feat. '),CHARINDEX(N' (feat.',REPLACE(CONVERT(nvarchar(200),m.Nome), N' (featuring ', N' (feat. ')+N' (feat.')-1),NCHAR(8217),'''')
+    FROM dbo.Musica m WITH (UPDLOCK,HOLDLOCK)
+    WHERE EXISTS (SELECT 1 FROM @Destinos d WHERE d.IdArtista=m.IdArtista OR d.IdAlbum=m.IdAlbum);
+
+    INSERT @Vinculos
+    SELECT f.Codigo,f.Numero,t.IdMusica FROM @Faixas f JOIN @Destinos d ON d.Codigo=f.Codigo
+    JOIN @Titulos t ON t.IdAlbum=d.IdAlbum AND t.IdArtista=d.IdArtista AND t.Nome=f.Nome;
+
+    INSERT @Vinculos
+    SELECT f.Codigo,f.Numero,t.IdMusica FROM @Faixas f JOIN @Destinos d ON d.Codigo=f.Codigo
+    JOIN @Titulos t ON t.IdAlbum IS NULL AND t.IdArtista=d.IdArtista AND t.Nome=f.Nome
+    WHERE NOT EXISTS (SELECT 1 FROM @Vinculos v WHERE v.Codigo=f.Codigo AND v.Numero=f.Numero);
+
+    IF EXISTS (SELECT 1 FROM @Vinculos GROUP BY Codigo,Numero HAVING COUNT(*)>1)
+       OR EXISTS (SELECT 1 FROM @Vinculos GROUP BY IdMusica HAVING COUNT(*)>1)
+       OR EXISTS (
+          SELECT 1 FROM @Vinculos v JOIN @Titulos t ON t.IdMusica=v.IdMusica
+          JOIN @Faixas f ON f.Codigo=v.Codigo AND f.Numero=v.Numero
+          WHERE (t.IdAlbum IS NULL AND (t.Duracao IS NULL OR t.Duracao<>f.Segundos))
+             OR (t.Numero>0 AND t.Numero<>f.Numero)
+       )
+       OR EXISTS (
+          SELECT 1 FROM @Faixas f JOIN @Destinos d ON d.Codigo=f.Codigo
+          JOIN @Titulos t ON t.IdAlbum=d.IdAlbum
+          WHERE (t.Numero=f.Numero OR t.Nome=f.Nome)
+            AND NOT EXISTS (SELECT 1 FROM @Vinculos v
+                            WHERE v.Codigo=f.Codigo AND v.Numero=f.Numero AND v.IdMusica=t.IdMusica)
+       )
+        THROW 50004, N'Conflito de título, duração, artista ou posição. Revise o vínculo antes de executar.', 1;
+
+    UPDATE m SET IdAlbum=d.IdAlbum, Numero_faixa=v.Numero
+    OUTPUT inserted.IdMusica,inserted.IdAlbum INTO @Associadas
+    FROM dbo.Musica m JOIN @Vinculos v ON v.IdMusica=m.IdMusica JOIN @Destinos d ON d.Codigo=v.Codigo
+    WHERE m.IdAlbum IS NULL OR m.Numero_faixa IS NULL OR m.Numero_faixa<=0;
+
+    -- O MusicHub usa a capa do álbum quando a faixa não tem imagem própria.
+    INSERT dbo.Musica (IdArtista,IdAlbum,Nome,Duracao_msc,Producao,Idioma,Numero_faixa)
+    OUTPUT inserted.IdMusica,inserted.IdAlbum INTO @Novas
+    SELECT d.IdArtista,d.IdAlbum,f.Nome,f.Segundos,f.Producao,N'Inglês',f.Numero
+    FROM @Faixas f JOIN @Destinos d ON d.Codigo=f.Codigo
+    WHERE NOT EXISTS (SELECT 1 FROM @Vinculos v WHERE v.Codigo=f.Codigo AND v.Numero=f.Numero);
+
+    INSERT dbo.Musica_Genero (IdMusica,IdGenero)
+    SELECT i.IdMusica,g.IdGenero
+    FROM (SELECT * FROM @Novas UNION ALL SELECT * FROM @Associadas) i
+    JOIN @Destinos d ON d.IdAlbum=i.IdAlbum JOIN @Albuns p ON p.Codigo=d.Codigo
+    JOIN (SELECT Nome,MIN(IdGenero) AS IdGenero FROM dbo.Genero GROUP BY Nome HAVING COUNT(*)=1) g
+        ON g.Nome=p.Genero
+    WHERE NOT EXISTS (SELECT 1 FROM dbo.Musica_Genero mg WHERE mg.IdMusica=i.IdMusica);
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+
+SELECT @ArtistasNovos AS ArtistasInseridos,@AlbunsNovos AS AlbunsInseridos,
+       (SELECT COUNT(*) FROM @Novas) AS FaixasInseridas,
+       (SELECT COUNT(*) FROM @Associadas) AS FaixasVinculadasOuNumeradas,
+       @CapasCorrigidas AS CapasCorrigidasEmAlbunsExistentes;
+SELECT p.Artista,a.Titulo,a.QuantidadeMusicas,a.Duracao_album AS Segundos,a.CaminhoImagem
+FROM @Destinos d JOIN dbo.Album a ON a.IdAlbum=d.IdAlbum JOIN @Albuns p ON p.Codigo=d.Codigo
+ORDER BY p.Artista,a.Titulo;
+SELECT a.Titulo AS Album,m.Numero_faixa,m.Nome,m.Duracao_msc
+FROM @Destinos d JOIN dbo.Album a ON a.IdAlbum=d.IdAlbum JOIN dbo.Musica m ON m.IdAlbum=a.IdAlbum
+ORDER BY a.Titulo,m.Numero_faixa,m.Nome;
+GO
+
+-- Totais fixos do catálogo de demonstração. O C# mantém os valores após a carga.
+UPDATE dbo.Album SET QuantidadeMusicas = 3, Duracao_album = 696 WHERE IdAlbum = 1;
+UPDATE dbo.Album SET QuantidadeMusicas = 14, Duracao_album = 3372 WHERE IdAlbum = 2;
+UPDATE dbo.Album SET QuantidadeMusicas = 2, Duracao_album = 553 WHERE IdAlbum = 3;
+UPDATE dbo.Album SET QuantidadeMusicas = 2, Duracao_album = 473 WHERE IdAlbum = 4;
+UPDATE dbo.Album SET QuantidadeMusicas = 2, Duracao_album = 676 WHERE IdAlbum = 5;
+UPDATE dbo.Album SET QuantidadeMusicas = 2, Duracao_album = 386 WHERE IdAlbum = 6;
+UPDATE dbo.Album SET QuantidadeMusicas = 1, Duracao_album = 210 WHERE IdAlbum = 7;
+UPDATE dbo.Album SET QuantidadeMusicas = 1, Duracao_album = 213 WHERE IdAlbum = 8;
+UPDATE dbo.Album SET QuantidadeMusicas = 17, Duracao_album = 3513 WHERE IdAlbum = 9;
+UPDATE dbo.Album SET QuantidadeMusicas = 1, Duracao_album = 191 WHERE IdAlbum = 10;
+UPDATE dbo.Album SET QuantidadeMusicas = 1, Duracao_album = 243 WHERE IdAlbum = 11;
+UPDATE dbo.Album SET QuantidadeMusicas = 0, Duracao_album = 0 WHERE IdAlbum = 12;
+UPDATE dbo.Album SET QuantidadeMusicas = 18, Duracao_album = 4108 WHERE IdAlbum = 13;
+UPDATE dbo.Album SET QuantidadeMusicas = 17, Duracao_album = 4780 WHERE IdAlbum = 14;
+UPDATE dbo.Album SET QuantidadeMusicas = 20, Duracao_album = 4865 WHERE IdAlbum = 15;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 4 WHERE IdPlaylist = 1;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 4 WHERE IdPlaylist = 2;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 3 WHERE IdPlaylist = 3;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 4 WHERE IdPlaylist = 4;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 3 WHERE IdPlaylist = 5;
+UPDATE dbo.Playlist SET QuantidadeMusicas = 4 WHERE IdPlaylist = 6;
+
+COMMIT TRANSACTION;
+GO
+
+-- Conferência dos registros e caminhos:
+SELECT Nome, CaminhoImagem FROM dbo.Artista ORDER BY Nome;
+SELECT Titulo, CaminhoImagem, QuantidadeMusicas, Duracao_album FROM dbo.Album ORDER BY Titulo;
+SELECT Nome, CaminhoImagem FROM dbo.Musica ORDER BY Nome;
+GO
