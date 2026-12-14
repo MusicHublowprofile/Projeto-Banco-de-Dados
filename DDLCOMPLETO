@@ -1,134 +1,141 @@
-CREATE DATABASE MusicHubLP;
+-- MusicHubLP | DDL — 1 de 2
+-- Execute este arquivo inteiro em uma janela nova do SSMS.
+-- Em seguida, execute a carga inicial MusicHubLP-DML-Catalogo-Completo-SSMS.sql.
+USE [master];
 GO
 
-USE MusicHubLP;
+SET NOCOUNT ON;
+
+DROP TABLE IF EXISTS #MusicHubInstalacaoNova;
+IF @@TRANCOUNT <> 0
+    THROW 50001, N'Encerre a transação anterior antes de criar o banco.', 1;
+IF DB_ID(N'MusicHubLP') IS NOT NULL
+    THROW 50002, N'MusicHubLP já existe. Para um banco existente, use os scripts incrementais.', 1;
+
+CREATE DATABASE [MusicHubLP] COLLATE Latin1_General_CI_AS;
+CREATE TABLE #MusicHubInstalacaoNova (Criado bit NOT NULL);
+INSERT #MusicHubInstalacaoNova (Criado) VALUES (1);
+GO
+
+USE [MusicHubLP];
 GO
 
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
-BEGIN TRANSACTION;
-GO
 
-CREATE TABLE Usuario (
-    IdUsuario     INT IDENTITY(1,1) PRIMARY KEY,
-    Nome          VARCHAR(100) NOT NULL,
-    Email         VARCHAR(150) NOT NULL UNIQUE,
-    Senha         VARCHAR(255) NOT NULL,
-    NomeExibicao  VARCHAR(100),
-    DataCadastro  DATETIME NOT NULL DEFAULT GETDATE(),
-    CaminhoFoto   VARCHAR(255),
-    Excluido      BIT NOT NULL DEFAULT 0
-);
-GO
+IF DB_NAME() <> N'MusicHubLP' OR OBJECT_ID(N'tempdb..#MusicHubInstalacaoNova') IS NULL
+    RETURN;
 
-CREATE TABLE Administrador (
-    IdAdministrador INT PRIMARY KEY,
-    Nome            VARCHAR(50) NOT NULL,
-    CONSTRAINT FK_Administrador_Usuario
-    FOREIGN KEY (IdAdministrador) REFERENCES Usuario(IdUsuario)
-);
-GO
+BEGIN TRY
+    BEGIN TRANSACTION;
 
-CREATE TABLE Cliente (
-    IdCliente      INT PRIMARY KEY,
-    Celular        VARCHAR(20),
-    DataNascimento DATE,
-    CONSTRAINT FK_Cliente_Usuario
-    FOREIGN KEY (IdCliente) REFERENCES Usuario(IdUsuario)
-);
-GO
+    CREATE TABLE dbo.Usuario (
+        IdUsuario int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Usuario PRIMARY KEY,
+        Nome varchar(100) NOT NULL,
+        Email varchar(150) NOT NULL CONSTRAINT UQ_Usuario_Email UNIQUE,
+        Senha varchar(255) NOT NULL,
+        NomeExibicao varchar(100) NULL,
+        DataCadastro datetime NOT NULL CONSTRAINT DF_Usuario_DataCadastro DEFAULT (GETDATE()),
+        CaminhoFoto varchar(255) NULL,
+        Excluido bit NOT NULL CONSTRAINT DF_Usuario_Excluido DEFAULT (0)
+    );
 
-CREATE TABLE Artista (
-    IdArtista    INT IDENTITY(1,1) PRIMARY KEY,
-    Nome         VARCHAR(100) NOT NULL,
-    Populares    VARCHAR(1000),
-    Discografia  VARCHAR(1000),
-    CaminhoImagem VARCHAR(255) NULL
-);
-GO
+    CREATE TABLE dbo.Cliente (
+        IdCliente int NOT NULL CONSTRAINT PK_Cliente PRIMARY KEY,
+        Celular varchar(20) NULL,
+        DataNascimento date NULL,
+        CONSTRAINT FK_Cliente_Usuario FOREIGN KEY (IdCliente) REFERENCES dbo.Usuario (IdUsuario)
+    );
 
-CREATE TABLE Album (
-    IdAlbum          INT IDENTITY(1,1) PRIMARY KEY,
-    IdArtista         INT NOT NULL,
-    Titulo            VARCHAR(200) NOT NULL,
-    Duracao_album     INT NOT NULL DEFAULT 0,      
-    QuantidadeMusicas INT NOT NULL DEFAULT 0,      
-    CaminhoImagem     VARCHAR(255),
-    CONSTRAINT FK_Album_Artista
-        FOREIGN KEY (IdArtista) REFERENCES Artista(IdArtista)
-);
-GO
+    CREATE TABLE dbo.Administrador (
+        IdAdministrador int NOT NULL CONSTRAINT PK_Administrador PRIMARY KEY,
+        Nome varchar(50) NOT NULL,
+        CONSTRAINT FK_Administrador_Usuario FOREIGN KEY (IdAdministrador) REFERENCES dbo.Usuario (IdUsuario)
+    );
 
-CREATE TABLE Musica (
-    IdMusica      INT IDENTITY(1,1) PRIMARY KEY,
-    IdArtista     INT NOT NULL,
-    IdAlbum       INT NULL,                     
-    Nome          VARCHAR(200) NOT NULL,
-    Duracao_msc   INT,
-    Producao      VARCHAR(100),
-    Idioma        VARCHAR(50),
-    CaminhoImagem VARCHAR(255),
-    Numero_faixa  INT,
-    CONSTRAINT FK_Musica_Artista
-        FOREIGN KEY (IdArtista) REFERENCES Artista(IdArtista),
-    CONSTRAINT FK_Musica_Album
-        FOREIGN KEY (IdAlbum) REFERENCES Album(IdAlbum)
-);
-GO
+    CREATE TABLE dbo.Artista (
+        IdArtista int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Artista PRIMARY KEY,
+        Nome varchar(100) NOT NULL,
+        -- Coluna legada usada pela carga inicial.
+        OuvindoAgora int NOT NULL CONSTRAINT DF_Artista_OuvindoAgora DEFAULT (0),
+        Populares varchar(1000) NULL,
+        Discografia varchar(1000) NULL,
+        CaminhoImagem varchar(255) NULL
+    );
 
-CREATE TABLE Genero (
-    IdGenero INT IDENTITY(1,1) PRIMARY KEY,
-    Nome     VARCHAR(100) NOT NULL
-);
-GO
+    CREATE TABLE dbo.Album (
+        IdAlbum int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Album PRIMARY KEY,
+        IdArtista int NOT NULL,
+        Titulo varchar(200) NOT NULL,
+        Duracao_album int NOT NULL CONSTRAINT DF_Album_Duracao DEFAULT (0),
+        QuantidadeMusicas int NOT NULL CONSTRAINT DF_Album_QuantidadeMusicas DEFAULT (0),
+        CaminhoImagem varchar(255) NULL,
+        CONSTRAINT FK_Album_Artista FOREIGN KEY (IdArtista) REFERENCES dbo.Artista (IdArtista)
+    );
 
-CREATE TABLE Musica_Genero (
-    IdMusica_Genero INT IDENTITY(1,1) PRIMARY KEY,
-    IdMusica        INT NOT NULL,
-    IdGenero        INT NOT NULL,
-    CONSTRAINT FK_MusicaGenero_Musica
-        FOREIGN KEY (IdMusica) REFERENCES Musica(IdMusica),
-    CONSTRAINT FK_MusicaGenero_Genero
-        FOREIGN KEY (IdGenero) REFERENCES Genero(IdGenero),
-    CONSTRAINT UQ_MusicaGenero UNIQUE (IdMusica, IdGenero)
-);
-GO
+    CREATE TABLE dbo.Musica (
+        IdMusica int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Musica PRIMARY KEY,
+        IdArtista int NOT NULL,
+        IdAlbum int NULL,
+        Nome varchar(200) NOT NULL,
+        Duracao_msc int NULL,
+        Producao varchar(100) NULL,
+        Idioma varchar(50) NULL,
+        CaminhoImagem varchar(255) NULL,
+        Numero_faixa int NULL,
+        CONSTRAINT FK_Musica_Artista FOREIGN KEY (IdArtista) REFERENCES dbo.Artista (IdArtista),
+        CONSTRAINT FK_Musica_Album FOREIGN KEY (IdAlbum) REFERENCES dbo.Album (IdAlbum)
+    );
 
-CREATE TABLE Favorito (
-    IdFavorito   INT IDENTITY(1,1) PRIMARY KEY,
-    IdCliente    INT NOT NULL,
-    IdMusica     INT NOT NULL,
-    DataFavorito DATETIME NOT NULL DEFAULT GETDATE(),
-    CONSTRAINT FK_Favorito_Cliente
-        FOREIGN KEY (IdCliente) REFERENCES Cliente(IdCliente),
-    CONSTRAINT FK_Favorito_Musica
-        FOREIGN KEY (IdMusica) REFERENCES Musica(IdMusica),
-    CONSTRAINT UQ_Favorito UNIQUE (IdCliente, IdMusica)
-);
-GO
+    CREATE TABLE dbo.Genero (
+        IdGenero int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Genero PRIMARY KEY,
+        Nome varchar(100) NOT NULL
+    );
 
-CREATE TABLE Playlist (
-    IdPlaylist        INT IDENTITY(1,1) PRIMARY KEY,
-    IdUsuario         INT NOT NULL,
-    Nome              VARCHAR(50) NOT NULL,
-    QuantidadeMusicas INT NOT NULL DEFAULT 0,      
-    CaminhoImagem     VARCHAR(255),
-    CONSTRAINT FK_Playlist_Usuario
-        FOREIGN KEY (IdUsuario) REFERENCES Usuario(IdUsuario)
-);
-GO
+    CREATE TABLE dbo.Musica_Genero (
+        IdMusica_Genero int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Musica_Genero PRIMARY KEY,
+        IdMusica int NOT NULL,
+        IdGenero int NOT NULL,
+        CONSTRAINT UQ_MusicaGenero UNIQUE (IdMusica, IdGenero),
+        CONSTRAINT FK_MusicaGenero_Musica FOREIGN KEY (IdMusica) REFERENCES dbo.Musica (IdMusica),
+        CONSTRAINT FK_MusicaGenero_Genero FOREIGN KEY (IdGenero) REFERENCES dbo.Genero (IdGenero)
+    );
 
-CREATE TABLE Playlist_Musica (
-    IdPlaylist_Musica INT IDENTITY(1,1) PRIMARY KEY,
-    IdPlaylist        INT NOT NULL,
-    IdMusica          INT NOT NULL,
-    CONSTRAINT FK_PlaylistMusica_Playlist
-        FOREIGN KEY (IdPlaylist) REFERENCES Playlist(IdPlaylist),
-    CONSTRAINT FK_PlaylistMusica_Musica
-        FOREIGN KEY (IdMusica) REFERENCES Musica(IdMusica),
-    CONSTRAINT UQ_PlaylistMusica UNIQUE (IdPlaylist, IdMusica)
-);
-GO
+    CREATE TABLE dbo.Playlist (
+        IdPlaylist int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Playlist PRIMARY KEY,
+        IdUsuario int NOT NULL,
+        Nome varchar(50) NOT NULL,
+        QuantidadeMusicas int NOT NULL CONSTRAINT DF_Playlist_QuantidadeMusicas DEFAULT (0),
+        CaminhoImagem varchar(255) NULL,
+        CONSTRAINT FK_Playlist_Usuario FOREIGN KEY (IdUsuario) REFERENCES dbo.Usuario (IdUsuario)
+    );
 
-COMMIT TRANSACTION;
+    CREATE TABLE dbo.Favorito (
+        IdFavorito int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Favorito PRIMARY KEY,
+        -- Nome físico mantido para compatibilidade com o MVC e a carga inicial.
+        IdCliente int NOT NULL,
+        IdMusica int NOT NULL,
+        DataFavorito datetime NOT NULL CONSTRAINT DF_Favorito_DataFavorito DEFAULT (GETDATE()),
+        CONSTRAINT UQ_Favorito UNIQUE (IdCliente, IdMusica),
+        CONSTRAINT FK_Favorito_Usuario FOREIGN KEY (IdCliente) REFERENCES dbo.Usuario (IdUsuario),
+        CONSTRAINT FK_Favorito_Musica FOREIGN KEY (IdMusica) REFERENCES dbo.Musica (IdMusica)
+    );
+
+    CREATE TABLE dbo.Playlist_Musica (
+        IdPlaylist_Musica int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Playlist_Musica PRIMARY KEY,
+        IdPlaylist int NOT NULL,
+        IdMusica int NOT NULL,
+        CONSTRAINT UQ_PlaylistMusica UNIQUE (IdPlaylist, IdMusica),
+        CONSTRAINT FK_PlaylistMusica_Playlist FOREIGN KEY (IdPlaylist) REFERENCES dbo.Playlist (IdPlaylist),
+        CONSTRAINT FK_PlaylistMusica_Musica FOREIGN KEY (IdMusica) REFERENCES dbo.Musica (IdMusica)
+    );
+
+    COMMIT TRANSACTION;
+    DROP TABLE #MusicHubInstalacaoNova;
+    PRINT N'MusicHubLP criado. Execute agora a carga inicial.';
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO
